@@ -5,8 +5,17 @@ import { useForm, usePage } from "@inertiajs/react";
 import { useSelector } from "react-redux";
 
 export default function ContactForm() {
-    const { flash } = usePage().props
+    const { flash, services = [] } = usePage().props
     const contactSection = useSelector((state) => state.homePage.contact_section)
+
+    // Use the same services shown in the navbar (menu items of type "Service"),
+    // so the Project Type options always stay in sync with the header menu.
+    const menuServices = (window.menus?.main_menu || []).filter(
+        (item) => item.type === "Service"
+    )
+    const projectTypes = menuServices.length
+        ? menuServices.map((item) => ({ id: item.id, title: item.name }))
+        : services
     const { data, setData, errors, post, reset, processing } = useForm({
         name: "",
         email: "",
@@ -43,7 +52,12 @@ export default function ContactForm() {
                 </Div>
                 <Div className="col-sm-6">
                     <label className="cs-primary_color">Project Type*</label>
-                    <input onChange={(e) => setData('project_type', e.target.value)} value={data.project_type} type="text" className="cs-form_field" />
+                    <select onChange={(e) => setData('project_type', e.target.value)} value={data.project_type} className="cs-form_field cs-form_select">
+                        <option value="">Select a service</option>
+                        {projectTypes?.map((service) => (
+                            <option key={service.id} value={service.title}>{service.title}</option>
+                        ))}
+                    </select>
                     {errors.project_type && <span className="text-danger">{errors.project_type}</span>}
                     <Spacing lg="20" md="20" />
                 </Div>

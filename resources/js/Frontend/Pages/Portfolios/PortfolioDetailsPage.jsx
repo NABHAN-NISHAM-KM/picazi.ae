@@ -37,6 +37,71 @@ import ResumeSection from "@/Frontend/Components/Sections/ResumeSection";
 import normalizeMediaUrl from "@/utils/normalizeMediaUrl";
 import { getVideoEmbedUrl } from "@/utils/videoUtils";
 
+// Reusable text block that highlights words (grey -> white) based on how much
+// of it is scrolled into view. Used for both the Details section and each
+// image block's description so they share the exact same design.
+function ScrollHighlightText({ text, style }) {
+    const ref = useRef(null);
+    const [highlightedWords, setHighlightedWords] = useState(0);
+
+    useEffect(() => {
+        const handleScroll = () => {
+            if (!ref.current) return;
+
+            const rect = ref.current.getBoundingClientRect();
+            const windowHeight = window.innerHeight;
+
+            const visibleTop = Math.max(0, -rect.top);
+            const visibleBottom = Math.min(rect.height, windowHeight - rect.top);
+            const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+            const visibleRatio = rect.height ? visibleHeight / rect.height : 0;
+
+            const totalWords = ref.current.querySelectorAll(".word").length;
+            setHighlightedWords(Math.floor(visibleRatio * totalWords));
+        };
+
+        window.addEventListener("scroll", handleScroll);
+        handleScroll(); // Initial call
+
+        return () => window.removeEventListener("scroll", handleScroll);
+    }, [text]);
+
+    const renderWords = () => {
+        if (!text) return "";
+
+        const plainText = text.replace(/<[^>]*>/g, "");
+        const words = plainText.split(/(\s+)/);
+
+        return words.map((word, index) => {
+            if (word.trim() === "") return word; // Return spaces as-is
+
+            const wordIndex = Math.floor(index / 2); // Account for spaces
+            const isHighlighted = wordIndex < highlightedWords;
+
+            return (
+                <span
+                    key={index}
+                    className="word"
+                    style={{
+                        color: isHighlighted
+                            ? "#ffffff"
+                            : "rgba(255, 255, 255, 0.3)",
+                        transition: "color 0.1s ease-out",
+                    }}
+                >
+                    {word}
+                </span>
+            );
+        });
+    };
+
+    return (
+        <div ref={ref} style={style}>
+            {renderWords()}
+        </div>
+    );
+}
+
 export default function PortfolioDetailsPage() {
     const portfolio = useSelector((state) => state.portfolioPage);
     const {
@@ -45,8 +110,6 @@ export default function PortfolioDetailsPage() {
         prevPortfolio,
     } = usePage().props;
     const dispatch = useDispatch();
-    const textSectionRef = useRef(null);
-    const [highlightedWords, setHighlightedWords] = useState(0);
     const heroImageUrl = normalizeMediaUrl(
         portfolio.portfolioDetails?.thumbnail_image,
     );
@@ -102,68 +165,6 @@ export default function PortfolioDetailsPage() {
         embedUrl = getVideoEmbedUrl(portfolio.portfolioDetails.video_url, { background: true });
     }
 
-    // Scroll highlighting effect
-    useEffect(() => {
-        const handleScroll = () => {
-            if (!textSectionRef.current) return;
-
-            const section = textSectionRef.current;
-            const rect = section.getBoundingClientRect();
-            const windowHeight = window.innerHeight;
-
-            // Calculate how much of the section is visible
-            const visibleTop = Math.max(0, -rect.top);
-            const visibleBottom = Math.min(
-                rect.height,
-                windowHeight - rect.top,
-            );
-            const visibleHeight = Math.max(0, visibleBottom - visibleTop);
-            const visibleRatio = visibleHeight / rect.height;
-
-            // Calculate how many words should be highlighted based on scroll position
-            const totalWords = section.querySelectorAll(".word").length;
-            const wordsToHighlight = Math.floor(visibleRatio * totalWords);
-
-            setHighlightedWords(wordsToHighlight);
-        };
-
-        window.addEventListener("scroll", handleScroll);
-        handleScroll(); // Initial call
-
-        return () => window.removeEventListener("scroll", handleScroll);
-    }, []);
-
-    // Function to split text into words with spans
-    const createHighlightableText = (text) => {
-        if (!text) return "";
-
-        // Remove HTML tags and split into words
-        const plainText = text.replace(/<[^>]*>/g, "");
-        const words = plainText.split(/(\s+)/);
-
-        return words.map((word, index) => {
-            if (word.trim() === "") return word; // Return spaces as-is
-
-            const wordIndex = Math.floor(index / 2); // Account for spaces
-            const isHighlighted = wordIndex < highlightedWords;
-
-            return (
-                <span
-                    key={index}
-                    className="word"
-                    style={{
-                        color: isHighlighted
-                            ? "#ffffff"
-                            : "rgba(255, 255, 255, 0.3)",
-                        transition: "color 0.1s ease-out",
-                    }}
-                >
-                    {word}
-                </span>
-            );
-        });
-    };
-
     // update portfolio data to state
     useEffect(() => {
         if (portfolioData) {
@@ -179,6 +180,7 @@ export default function PortfolioDetailsPage() {
                     project_info_text: portfolioData.project_info_text,
                     projectInfo: portfolioData.project_info,
                     details: portfolioData.content,
+                    image_blocks: portfolioData.image_blocks || [],
                 }),
             );
 
@@ -510,15 +512,13 @@ export default function PortfolioDetailsPage() {
             {/* Full-screen Text Section with Scroll Highlighting */}
             {portfolio.portfolioDetails?.details && (
                 <div
-                    ref={textSectionRef}
                     style={{
                         width: "100%",
-                        minHeight: "55vh",
                         backgroundColor: "#1a1a1a",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: "55px 60px",
+                        padding: "70px 60px 60px",
                         position: "relative",
                     }}
                 >
@@ -529,21 +529,117 @@ export default function PortfolioDetailsPage() {
                         }}
                     >
                         {/* Animated Text */}
-                        <div
+                        <ScrollHighlightText
+                            text={portfolio.portfolioDetails?.details}
                             style={{
                                 fontSize: "clamp(1.2rem, 2.5vw, 2rem)",
                                 lineHeight: "1.6",
                                 fontWeight: "400",
                                 fontFamily: "inherit",
                             }}
-                        >
-                            {createHighlightableText(
-                                portfolio.portfolioDetails?.details,
-                            )}
-                        </div>
+                        />
                     </div>
                 </div>
             )}
+
+            {/* Image Blocks: repeatable sections, each with up to 4 images and/or a
+                description. Blocks with no images show the description only. */}
+            {portfolio.portfolioDetails?.image_blocks?.map((block, blockIndex) => {
+                const images = (block?.images || []).filter((img) => !!img);
+                const hasImages = images.length > 0;
+                const hasDescription = !!(block?.description && block.description.trim());
+
+                if (!hasImages && !hasDescription) return null;
+
+                return (
+                    <div
+                        key={`image-block-${blockIndex}`}
+                        style={{
+                            width: "100%",
+                            backgroundColor: "#1a1a1a",
+                            display: "flex",
+                            justifyContent: "center",
+                            padding: "0px 60px 60px",
+                        }}
+                    >
+                        <div style={{ maxWidth: "1200px", width: "100%" }}>
+                            {hasImages &&
+                                (images.length === 4 ? (
+                                    // Bento layout: tall top row (2 near-square
+                                    // images) + shorter bottom row (2 wide images).
+                                    <div
+                                        style={{
+                                            display: "grid",
+                                            gridTemplateColumns: "1fr 1fr",
+                                            gap: "18px",
+                                            maxWidth: "820px",
+                                            margin: "0 auto",
+                                        }}
+                                    >
+                                        {images.map((img, imageIndex) => (
+                                            <img
+                                                key={imageIndex}
+                                                src={normalizeMediaUrl(img)}
+                                                alt={`Block ${blockIndex + 1} image ${imageIndex + 1}`}
+                                                style={{
+                                                    width: "100%",
+                                                    height: "100%",
+                                                    aspectRatio:
+                                                        imageIndex < 2
+                                                            ? "8 / 9"
+                                                            : "13 / 7",
+                                                    objectFit: "cover",
+                                                    display: "block",
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div
+                                        style={{
+                                            display: "grid",
+                                            gridTemplateColumns:
+                                                images.length === 1
+                                                    ? "1fr"
+                                                    : "repeat(2, 1fr)",
+                                            gap: "18px",
+                                            maxWidth: "820px",
+                                            margin: "0 auto",
+                                        }}
+                                    >
+                                        {images.map((img, imageIndex) => (
+                                            <img
+                                                key={imageIndex}
+                                                src={normalizeMediaUrl(img)}
+                                                alt={`Block ${blockIndex + 1} image ${imageIndex + 1}`}
+                                                style={{
+                                                    width: "100%",
+                                                    height: "100%",
+                                                    aspectRatio: "4 / 3",
+                                                    objectFit: "cover",
+                                                    display: "block",
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                ))}
+
+                            {hasDescription && (
+                                <ScrollHighlightText
+                                    text={block.description}
+                                    style={{
+                                        fontSize: "clamp(1.2rem, 2.5vw, 2rem)",
+                                        lineHeight: "1.6",
+                                        fontWeight: "400",
+                                        fontFamily: "inherit",
+                                        marginTop: hasImages ? "60px" : 0,
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </div>
+                );
+            })}
 
             {/* Project Info Section */}
             {portfolio.portfolioDetails?.projectInfo?.length > 0 && (

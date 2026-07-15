@@ -60,6 +60,17 @@ class Portfolio extends Model
     }
 
     /**
+     * Get image blocks as object
+     *
+     * @param $value
+     * @return mixed
+     */
+    public function getImageBlocksAttribute($value): mixed
+    {
+        return json_decode($value, true);
+    }
+
+    /**
      * Get meta image url
      *
      * @return string

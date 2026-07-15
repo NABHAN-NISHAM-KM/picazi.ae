@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Service;
 use App\Models\Setting;
 use App\Repositories\Frontend\PageRepository;
 use Closure;
@@ -47,6 +48,10 @@ class HandleInertiaRequests extends Middleware
                     'payment_status' => fn () => $request->session()->get('payment_status'),
                 ],
                 'active_theme' => $theme_data->getActiveTheme(),
+                'services' => fn () => Service::query()
+                    ->select('id', 'title')
+                    ->orderBy('title')
+                    ->get(),
                 'ziggy' => function () use ($request) {
                     return array_merge((new Ziggy)->toArray(), [
                         'location' => $request->url(),

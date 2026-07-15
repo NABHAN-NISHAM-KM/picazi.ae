@@ -282,6 +282,10 @@
   list-style: none;
 }
 
+.cs-nav .cs-menu_parent_label {
+  cursor: pointer;
+}
+
 .cs-sticky_header {
   position: fixed !important;
   width: 100%;

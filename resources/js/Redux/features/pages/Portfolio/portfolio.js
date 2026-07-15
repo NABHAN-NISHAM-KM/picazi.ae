@@ -9,6 +9,7 @@ const initialState = {
         thumbnail_image: "",
         category: "",
         details: "",
+        image_blocks: [],
         project_info_text: "Project Info -",
         projectInfo: [],
         meta_title: "",

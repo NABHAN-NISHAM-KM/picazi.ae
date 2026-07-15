@@ -21,6 +21,7 @@ export default function PortfolioDetails(){
         video_url: "", // New field for video URLs
         category: "",
         details: "",
+        image_blocks: [],
         project_info_text: "Project Info -",
         projectInfo: [],
         meta_title: "",
@@ -81,6 +82,60 @@ export default function PortfolioDetails(){
         }))
     }
 
+    // ---- Image blocks (repeatable: up to 4 images + a description) ----
+
+    // create an empty image block
+    const emptyImageBlock = () => ({ images: ["", "", "", ""], description: "" })
+
+    // handle add new image block
+    const addImageBlock = () => {
+        setData(produce((draft) => {
+            draft.image_blocks.push(emptyImageBlock())
+        }))
+    }
+
+    // handle duplicate an existing image block
+    const duplicateImageBlock = (index) => {
+        setData(produce((draft) => {
+            draft.image_blocks.splice(index + 1, 0, JSON.parse(JSON.stringify(draft.image_blocks[index])))
+        }))
+    }
+
+    // handle remove image block
+    const removeImageBlock = (index) => {
+        setData(produce((draft) => {
+            draft.image_blocks.splice(index, 1)
+        }))
+    }
+
+    // handle upload image inside a block
+    const handleUploadBlockImage = (blockIndex, imageIndex, file) => {
+        const body = new FormData();
+        body.append('file', file)
+        axios.post(route('admin.pages.upload.file'), body).then((res) => {
+            setData(produce((draft) => {
+                if (!draft.image_blocks[blockIndex].images) {
+                    draft.image_blocks[blockIndex].images = ["", "", "", ""]
+                }
+                draft.image_blocks[blockIndex].images[imageIndex] = res.data
+            }))
+        })
+    }
+
+    // handle remove image inside a block
+    const removeBlockImage = (blockIndex, imageIndex) => {
+        setData(produce((draft) => {
+            draft.image_blocks[blockIndex].images[imageIndex] = ""
+        }))
+    }
+
+    // handle block description change
+    const handleBlockDescription = (blockIndex, value) => {
+        setData(produce((draft) => {
+            draft.image_blocks[blockIndex].description = value
+        }))
+    }
+
     // update state
     useEffect(() => {
         dispatch(updatePortfolioDetails(data))
@@ -99,6 +154,7 @@ export default function PortfolioDetails(){
                 project_info_text: portfolio.project_info_text || "",
                 projectInfo: portfolio.project_info || [],
                 details: portfolio.content || "",
+                image_blocks: portfolio.image_blocks || [],
                 meta_title: portfolio.meta_title || "",
                 meta_description: portfolio.meta_description || "",
                 meta_image: portfolio.meta_image || "",
@@ -209,6 +265,70 @@ export default function PortfolioDetails(){
                 }))} value={data.details || ""} className="form-control"></textarea>
                 {errors?.details && <span className="text-danger">{errors?.details}</span>}
             </div>
+
+            {/* Image Blocks: repeatable sections, each with up to 4 images + a description.
+                Leave images empty to show the description only on the frontend. */}
+            <div className="form-group">
+                <label htmlFor="">Image Blocks (4 images + description):</label>
+            </div>
+            {data.image_blocks.map((block, blockIndex) => (
+                <div
+                    key={blockIndex}
+                    style={{
+                        position: "relative",
+                        border: "1px solid #e5e5e5",
+                        borderRadius: "8px",
+                        padding: "15px",
+                        marginBottom: "20px",
+                    }}
+                >
+                    <div style={{display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px"}}>
+                        <strong>Block {blockIndex + 1}</strong>
+                        <div style={{display: "flex", gap: "8px"}}>
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-secondary"
+                                onClick={() => duplicateImageBlock(blockIndex)}
+                            >
+                                Duplicate
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-danger"
+                                onClick={() => removeImageBlock(blockIndex)}
+                            >
+                                <IonIcon icon={trashOutline} />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="row">
+                        {[0, 1, 2, 3].map((imageIndex) => (
+                            <div className="col-md-6" key={imageIndex}>
+                                <div className="form-group">
+                                    <label htmlFor="">Image {imageIndex + 1}</label>
+                                    <FileUpload
+                                        select={(file) => handleUploadBlockImage(blockIndex, imageIndex, file)}
+                                        onRemove={() => removeBlockImage(blockIndex, imageIndex)}
+                                        value={block.images?.[imageIndex] || ""}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="">Description</label>
+                        <textarea
+                            className="form-control"
+                            value={block.description || ""}
+                            onChange={(e) => handleBlockDescription(blockIndex, e.target.value)}
+                        ></textarea>
+                    </div>
+                </div>
+            ))}
+            <div className="text-center">
+                <button type="button" className="btn btn-sm btn-primary" onClick={addImageBlock}>Add Image Block</button>
+            </div>
+            <br/>
 
             <div className="form-group">
                 <label htmlFor="">Project Info Text</label>
